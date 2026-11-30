@@ -123,7 +123,8 @@ class Maintenance {
 	 * the page (#section), email and phone links, links to pages that stay
 	 * open, and the toolbar for people allowed to see it keep working.
 	 *
-	 * Used as an output buffer callback for the whole holding page.
+	 * Runs on the whole page built in the editor or a page builder, through
+	 * WordPress's wp_template_enhancement_output_buffer filter.
 	 *
 	 * @param string $html Page HTML.
 	 * @return string
@@ -251,7 +252,6 @@ class Maintenance {
 
 		header( 'Content-Type: text/html; charset=utf-8' );
 
-		ob_start( array( __CLASS__, 'strip_site_links' ) );
 		self::render_page();
 		exit;
 	}
@@ -403,6 +403,11 @@ class Maintenance {
 		add_action( 'wp_after_admin_bar_render', array( __CLASS__, 'toolbar_end' ) );
 
 		add_filter( 'template_include', array( __CLASS__, 'page_template' ), PHP_INT_MAX );
+
+		// WordPress 6.9 and later hand the finished page to this filter, opening
+		// and closing the output buffer themselves. On older versions the links
+		// stay; they only lead to the same holding page.
+		add_filter( 'wp_template_enhancement_output_buffer', array( __CLASS__, 'strip_site_links' ) );
 	}
 
 	/**
@@ -447,8 +452,6 @@ class Maintenance {
 	 * @return string
 	 */
 	public static function page_template() {
-		ob_start( array( __CLASS__, 'strip_site_links' ) );
-
 		return LAYODT_DIR . 'templates/holding-page.php';
 	}
 
@@ -475,7 +478,8 @@ class Maintenance {
 			array(
 				'title'     => get_bloginfo( 'name' ),
 				'heading'   => Settings::get( 'maintenance.headline' ),
-				'message'   => Settings::get( 'maintenance.message' ),
+				// The message is the only place a link can appear on this design.
+				'message'   => self::strip_site_links( (string) Settings::get( 'maintenance.message' ) ),
 				'show_logo' => (bool) Settings::get( 'maintenance.show_logo' ),
 				'bg_image'  => $bg_image,
 				'overlay'   => $overlay,

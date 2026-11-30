@@ -42,6 +42,13 @@ class Two_Factor {
 	private static $pending_user = 0;
 
 	/**
+	 * Account an application password signed in during this request.
+	 *
+	 * @var int
+	 */
+	private static $app_password_user = 0;
+
+	/**
 	 * Session token created for that user, destroyed before the code step.
 	 *
 	 * @var string
@@ -59,6 +66,7 @@ class Two_Factor {
 		}
 
 		add_filter( 'authenticate', array( __CLASS__, 'intercept' ), PHP_INT_MAX );
+		add_action( 'application_password_did_authenticate', array( __CLASS__, 'app_password_used' ) );
 		add_action( 'set_auth_cookie', array( __CLASS__, 'capture_token' ), 10, 6 );
 		add_action( 'wp_login', array( __CLASS__, 'after_login' ), PHP_INT_MAX, 2 );
 		add_action( 'login_form_layodt_2fa', array( __CLASS__, 'screen' ) );
@@ -104,6 +112,18 @@ class Two_Factor {
 	// ---------------------------------------------------------------------
 
 	/**
+	 * Remembers which account an application password signed in this request.
+	 *
+	 * @param \WP_User $user User the application password belongs to.
+	 * @return void
+	 */
+	public static function app_password_used( $user ) {
+		if ( $user instanceof \WP_User ) {
+			self::$app_password_user = $user->ID;
+		}
+	}
+
+	/**
 	 * Stops the login cookie for users with two-factor on.
 	 *
 	 * @param \WP_User|\WP_Error|null $user Result so far.
@@ -114,8 +134,9 @@ class Two_Factor {
 			return $user;
 		}
 
-		// Application passwords are already a second secret and are allowed through.
-		if ( did_action( 'application_password_did_authenticate' ) ) {
+		// An application password is already a second secret, so it is let
+		// through, but only for the account that password belongs to.
+		if ( self::$app_password_user && self::$app_password_user === $user->ID ) {
 			return $user;
 		}
 

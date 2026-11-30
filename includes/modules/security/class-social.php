@@ -507,6 +507,13 @@ class Social {
 			return self::connect( $id, $who, (int) $saved['user'] );
 		}
 
+		// A sign-in only ever starts from a signed-out browser. A request that
+		// already carries other credentials, such as an application password,
+		// is refused, so it can never be turned into another account's session.
+		if ( 0 !== get_current_user_id() || did_action( 'application_password_did_authenticate' ) ) {
+			return self::fail( 'refused', $saved );
+		}
+
 		$user = self::find_user( $id, $who );
 
 		if ( ! $user ) {
@@ -713,21 +720,39 @@ class Social {
 		// Two-factor reads the page to return to from the request.
 		$_REQUEST['redirect_to'] = $redirect;
 
-		// The same checks as a password login, with the person already identified.
-		$checked = apply_filters( 'authenticate', $user, $user->user_login, '' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook.
+		/*
+		 * Signs in through wp_signon(), WordPress's own login, so every check a
+		 * password login gets still runs: lockout and security plugins on the
+		 * authenticate filter, spam and blocked accounts, two-factor, and the
+		 * wp_login action. The only difference is the proof of identity: this
+		 * filter vouches for the one account the provider has just confirmed,
+		 * only for this call, and never over an error an earlier check returned.
+		 */
+		$login  = sanitize_user( $user->user_login );
+		$vouch  = static function ( $result, $username ) use ( $user, $login ) {
+			return null === $result && $login === $username ? $user : $result;
+		};
+		$secure = is_ssl();
 
-		if ( ! $checked instanceof \WP_User || $checked->ID !== $user->ID ) {
+		add_filter( 'authenticate', $vouch, 10, 2 ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook.
+
+		$signed = wp_signon(
+			array(
+				'user_login'    => $user->user_login,
+				'user_password' => '',
+				'remember'      => false,
+			),
+			$secure
+		);
+
+		remove_filter( 'authenticate', $vouch, 10 ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook.
+
+		if ( ! $signed instanceof \WP_User || $signed->ID !== $user->ID ) {
 			return self::fail( 'refused' );
 		}
 
-		wp_set_current_user( $user->ID );
-		wp_set_auth_cookie( $user->ID, false, is_ssl() );
-
-		// Two-factor takes over here when it is on for the account, and sends the person to the code screen.
-		do_action( 'wp_login', $user->user_login, $user ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook.
-
 		$to = '' !== $redirect ? $redirect : admin_url();
-		$to = apply_filters( 'login_redirect', $to, $redirect, $user ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook.
+		$to = apply_filters( 'login_redirect', $to, $redirect, $signed ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook.
 
 		return self::redirect( wp_validate_redirect( $to, admin_url() ) );
 	}
