@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Layò Dashboard Toolkit
  * Description:       Rebrand the login page, system emails, error pages, browser tab details and admin dashboard, using your theme's colours by default.
- * Version:           1.0.0
+ * Version:           1.1.0
  * Requires at least: 6.4
  * Requires PHP:      7.4
  * Author:            Láyò
@@ -17,7 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'LAYODT_VERSION', '1.0.0' );
+define( 'LAYODT_VERSION', '1.1.0' );
 define( 'LAYODT_FILE', __FILE__ );
 define( 'LAYODT_DIR', plugin_dir_path( __FILE__ ) );
 define( 'LAYODT_URL', plugin_dir_url( __FILE__ ) );

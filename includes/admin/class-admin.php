@@ -47,7 +47,7 @@ class Admin {
 		Sessions_Tab::init();
 		Widgets_Tab::init();
 
-		$actions = array( 'social_save', 'save', 'export', 'import', 'import_apply', 'import_cancel', 'reset', 'test_email', 'email_preview', 'reset_template', 'unlock', 'clear_log', 'admin_url_test', 'admin_url_force' );
+		$actions = array( 'social_save', 'github_app', 'save', 'export', 'import', 'import_apply', 'import_cancel', 'reset', 'test_email', 'email_preview', 'reset_template', 'unlock', 'clear_log', 'admin_url_test', 'admin_url_force' );
 
 		foreach ( $actions as $action ) {
 			add_action( 'admin_post_layodt_' . $action, array( __CLASS__, 'handle_' . $action ) );
@@ -153,6 +153,7 @@ class Admin {
 				'chooseImage' => __( 'Choose image', 'layo-dashboard-toolkit' ),
 				'useImage'    => __( 'Use this image', 'layo-dashboard-toolkit' ),
 				'confirm'     => __( 'Are you sure? This cannot be undone.', 'layo-dashboard-toolkit' ),
+				'copied'      => __( 'Copied', 'layo-dashboard-toolkit' ),
 				'capture'     => array(
 					'url'     => home_url( '/' ),
 					'ajax'    => admin_url( 'admin-ajax.php' ),
@@ -283,6 +284,8 @@ class Admin {
 			'widget_deleted'            => array( 'success', __( 'Widget deleted.', 'layo-dashboard-toolkit' ) ),
 			'history_cleared'           => array( 'success', __( 'Sign-in history cleared.', 'layo-dashboard-toolkit' ) ),
 			'admin_slug_invalid'        => array( 'error', __( 'That dashboard address cannot be used. Use letters, numbers and dashes, and not a WordPress folder such as wp-admin or wp-content; the custom dashboard address has been left off.', 'layo-dashboard-toolkit' ) ),
+			'github_app_created'        => array( 'success', __( 'Your GitHub app was created and its keys are saved. GitHub sign-in is ready: make sure "Show the sign-in buttons on the login screen" is ticked.', 'layo-dashboard-toolkit' ) ),
+			'github_app_failed'         => array( 'error', __( 'The GitHub app could not be set up here. If GitHub created it, open it in your GitHub settings under Developer settings, GitHub Apps, and copy its Client ID and a new client secret into the GitHub boxes.', 'layo-dashboard-toolkit' ) ),
 			'admin_slug_same'           => array( 'error', __( 'The dashboard address is the same as the login address. Choose a different one; the custom dashboard address has been left off.', 'layo-dashboard-toolkit' ) ),
 			'admin_url_active'          => array( 'success', __( 'Settings saved. The dashboard has moved to its new address.', 'layo-dashboard-toolkit' ) ),
 			'admin_url_pending'         => array( 'warning', __( 'Settings saved. The new dashboard address is not working yet, so the dashboard stays at /wp-admin. Add the server rules shown below, then click "Test again".', 'layo-dashboard-toolkit' ) ),
@@ -510,12 +513,63 @@ class Admin {
 				'on'        => ! empty( $one['on'] ),
 				'client_id' => isset( $one['client_id'] ) ? trim( sanitize_text_field( (string) $one['client_id'] ) ) : '',
 				'secret'    => '' !== $secret ? $secret : $old['providers'][ $id ]['secret'],
+				'app_url'   => $old['providers'][ $id ]['app_url'],
 			);
 		}
 
 		update_option( Social::OPTION, $new, false );
 
 		self::back( 'security', 'saved' );
+	}
+
+	/**
+	 * GitHub sends the owner back here after creating the sign-in app from
+	 * the manifest on the Login protection tab. The one-time code is swapped
+	 * for the app's Client ID and Client Secret, which are saved for GitHub.
+	 * The app's private key and webhook secret are not needed and not kept.
+	 *
+	 * @return void
+	 */
+	public static function handle_github_app() {
+		// GitHub returns the nonce made for the button as its state value.
+		$state = isset( $_GET['state'] ) ? sanitize_text_field( wp_unslash( $_GET['state'] ) ) : '';
+
+		if ( ! wp_verify_nonce( $state, 'layodt_github_app' ) || ! current_user_can( 'manage_options' ) ) {
+			self::deny();
+		}
+
+		$code = isset( $_GET['code'] ) ? preg_replace( '/[^A-Za-z0-9]/', '', sanitize_text_field( wp_unslash( $_GET['code'] ) ) ) : '';
+
+		if ( '' === $code ) {
+			self::back( 'security', 'github_app_failed' );
+		}
+
+		$response = wp_remote_post(
+			'https://api.github.com/app-manifests/' . rawurlencode( $code ) . '/conversions',
+			array(
+				'timeout' => 15,
+				'headers' => array( 'Accept' => 'application/vnd.github+json' ),
+			)
+		);
+		$app      = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+
+		if ( 201 !== (int) wp_remote_retrieve_response_code( $response ) || ! is_array( $app ) || empty( $app['client_id'] ) || empty( $app['client_secret'] ) ) {
+			self::back( 'security', 'github_app_failed' );
+		}
+
+		$settings = get_option( Social::OPTION, array() );
+		$settings = is_array( $settings ) ? $settings : array();
+
+		$settings['providers']['github'] = array(
+			'on'        => true,
+			'client_id' => sanitize_text_field( (string) $app['client_id'] ),
+			'secret'    => sanitize_text_field( (string) $app['client_secret'] ),
+			'app_url'   => isset( $app['html_url'] ) ? esc_url_raw( (string) $app['html_url'] ) : '',
+		);
+
+		update_option( Social::OPTION, $settings, false );
+
+		self::back( 'security', 'github_app_created' );
 	}
 
 	/**

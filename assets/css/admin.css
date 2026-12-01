@@ -706,6 +706,63 @@ body.layodt-look .layodt-matrix > thead > tr > th {
 	word-break: break-all;
 }
 
+/* Social sign-in setup guides. */
+.layodt-copy-row {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	max-width: 100%;
+}
+
+.layodt-social-providers .layodt-social-guide td {
+	padding-top: 0;
+}
+
+.layodt-social-setup > summary {
+	cursor: pointer;
+	font-weight: 600;
+	padding: 4px 0;
+}
+
+.layodt-social-setup > summary:focus-visible {
+	outline: 2px solid var(--wp-admin-theme-color, #2271b1);
+	outline-offset: 2px;
+	border-radius: 2px;
+}
+
+.layodt-social-steps {
+	margin: 8px 0 12px 20px;
+	max-width: 760px;
+}
+
+.layodt-social-steps li {
+	margin-bottom: 6px;
+}
+
+.layodt-social-values {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: 8px 16px;
+	align-items: center;
+	margin: 0 0 8px;
+}
+
+.layodt-social-values dt {
+	font-weight: 600;
+}
+
+.layodt-social-values dd {
+	margin: 0;
+	min-width: 0;
+}
+
+@media (max-width: 600px) {
+	.layodt-social-values {
+		grid-template-columns: 1fr;
+	}
+}
+
 .layodt-credit {
 	margin-top: 32px;
 	color: #646970;

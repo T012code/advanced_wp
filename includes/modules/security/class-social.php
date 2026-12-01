@@ -216,6 +216,7 @@ class Social {
 				'on'        => ! empty( $one['on'] ),
 				'client_id' => isset( $one['client_id'] ) ? (string) $one['client_id'] : '',
 				'secret'    => isset( $one['secret'] ) ? (string) $one['secret'] : '',
+				'app_url'   => isset( $one['app_url'] ) ? (string) $one['app_url'] : '',
 			);
 		}
 
@@ -243,6 +244,166 @@ class Social {
 		}
 
 		return $active;
+	}
+
+	/**
+	 * Values a provider's developer console asks for, worked out from this site.
+	 *
+	 * @param string $id Provider id.
+	 * @return array Key => [ label, value ]. A missing privacy page or logo has an empty value.
+	 */
+	public static function setup_values( $id ) {
+		$name = trim( wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES ) );
+		$host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		$logo = get_site_icon_url( 512 );
+
+		if ( '' === $logo ) {
+			$brand = \LayoDT\Brand_Kit::get();
+			$logo  = isset( $brand['logo'] ) ? (string) $brand['logo'] : '';
+		}
+
+		return array(
+			'app_name' => array( __( 'App name', 'layo-dashboard-toolkit' ), '' !== $name ? $name : $host ),
+			'homepage' => array( __( 'Homepage', 'layo-dashboard-toolkit' ), home_url( '/' ) ),
+			'privacy'  => array( __( 'Privacy policy', 'layo-dashboard-toolkit' ), get_privacy_policy_url() ),
+			'domain'   => array( __( 'Domain', 'layo-dashboard-toolkit' ), (string) preg_replace( '/^www\./i', '', $host ) ),
+			'return'   => array( __( 'Return address', 'layo-dashboard-toolkit' ), self::callback_url( $id ) ),
+			'logo'     => array( __( 'Logo', 'layo-dashboard-toolkit' ), $logo ),
+		);
+	}
+
+	/**
+	 * Step-by-step setup for a provider's developer console.
+	 *
+	 * @param string $id Provider id.
+	 * @return array{create: string, fields: string[], steps: string[]}
+	 */
+	public static function guide( $id ) {
+		$guides = array(
+			'google'    => array(
+				'create' => 'https://console.cloud.google.com/auth/overview',
+				'fields' => array( 'app_name', 'homepage', 'privacy', 'domain', 'return' ),
+				'steps'  => array(
+					__( 'Open the Google Auth Platform and choose or create a project for this site.', 'layo-dashboard-toolkit' ),
+					__( 'Under Branding, enter the App name and your support email, then the Homepage, the Privacy policy and, under Authorised domains, the Domain. Leave the logo empty unless you want Google to check your brand first, which can take several days.', 'layo-dashboard-toolkit' ),
+					__( 'Under Audience, choose External and click Publish app, so everyone can sign in and not only test users.', 'layo-dashboard-toolkit' ),
+					__( 'Under Clients, create a client of the type Web application and add the Return address under Authorised redirect URIs.', 'layo-dashboard-toolkit' ),
+					__( 'Copy the Client ID and Client secret into the boxes above, tick Google and save.', 'layo-dashboard-toolkit' ),
+				),
+			),
+			'microsoft' => array(
+				'create' => 'https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade',
+				'fields' => array( 'app_name', 'return', 'homepage', 'privacy', 'logo' ),
+				'steps'  => array(
+					__( 'Open App registrations and click New registration.', 'layo-dashboard-toolkit' ),
+					__( 'Enter the App name. Under Supported account types, choose the option that includes personal Microsoft accounts. Under Redirect URI, choose Web and paste the Return address. Click Register.', 'layo-dashboard-toolkit' ),
+					__( 'Copy the Application (client) ID into Client ID.', 'layo-dashboard-toolkit' ),
+					__( 'Open Certificates & secrets, add a new client secret and copy its Value (not the Secret ID) into Client Secret. Secrets expire, so note the date and make a new one before then.', 'layo-dashboard-toolkit' ),
+					__( 'Optional: under Branding & properties, add the Homepage, the Privacy policy and your logo.', 'layo-dashboard-toolkit' ),
+				),
+			),
+			'github'    => array(
+				'create' => 'https://github.com/settings/applications/new',
+				'fields' => array( 'app_name', 'homepage', 'return', 'logo' ),
+				'steps'  => array(
+					__( 'Open New OAuth app on GitHub.', 'layo-dashboard-toolkit' ),
+					__( 'Enter the App name, the Homepage as Homepage URL and the Return address as Authorization callback URL. Click Register application.', 'layo-dashboard-toolkit' ),
+					__( 'Copy the Client ID, click Generate a new client secret and copy it into Client Secret.', 'layo-dashboard-toolkit' ),
+					__( 'Optional: upload your logo on the same page.', 'layo-dashboard-toolkit' ),
+				),
+			),
+			'facebook'  => array(
+				'create' => 'https://developers.facebook.com/apps/creation/',
+				'fields' => array( 'app_name', 'return', 'domain', 'privacy', 'logo' ),
+				'steps'  => array(
+					__( 'Create an app and choose the use case for Facebook Login (authenticate and request data from users).', 'layo-dashboard-toolkit' ),
+					__( 'In that use case, add the email permission, and in its Facebook Login settings paste the Return address under Valid OAuth Redirect URIs.', 'layo-dashboard-toolkit' ),
+					__( 'Under App settings, Basic, enter the App name as the display name, the Domain under App domains, the Privacy policy and your logo as the app icon.', 'layo-dashboard-toolkit' ),
+					__( 'Copy the App ID into Client ID and the App secret into Client Secret.', 'layo-dashboard-toolkit' ),
+					__( 'Publish the app, so everyone can sign in and not only people with a role on the app.', 'layo-dashboard-toolkit' ),
+				),
+			),
+			'linkedin'  => array(
+				'create' => 'https://www.linkedin.com/developers/apps/new',
+				'fields' => array( 'app_name', 'privacy', 'logo', 'return' ),
+				'steps'  => array(
+					__( 'Create an app: enter the App name, choose your company\'s LinkedIn page (LinkedIn requires one), and add the Privacy policy and your logo.', 'layo-dashboard-toolkit' ),
+					__( 'On the Products tab, request Sign In with LinkedIn using OpenID Connect.', 'layo-dashboard-toolkit' ),
+					__( 'On the Auth tab, add the Return address under Authorized redirect URLs, then copy the Client ID and the Primary Client Secret.', 'layo-dashboard-toolkit' ),
+				),
+			),
+			'x'         => array(
+				'create' => 'https://developer.x.com/en/portal/projects-and-apps',
+				'fields' => array( 'return', 'homepage', 'privacy' ),
+				'steps'  => array(
+					__( 'Open your app in the developer portal (create one if you have none) and, under User authentication settings, click Set up.', 'layo-dashboard-toolkit' ),
+					__( 'Choose Read for the app permissions and Web App for the type of app.', 'layo-dashboard-toolkit' ),
+					__( 'Paste the Return address as the Callback URI and the Homepage as the Website URL, add the Privacy policy and save.', 'layo-dashboard-toolkit' ),
+					__( 'Copy the OAuth 2.0 Client ID and Client Secret that appear (not the API key and secret).', 'layo-dashboard-toolkit' ),
+				),
+			),
+			'discord'   => array(
+				'create' => 'https://discord.com/developers/applications',
+				'fields' => array( 'app_name', 'logo', 'privacy', 'return' ),
+				'steps'  => array(
+					__( 'Click New Application and enter the App name.', 'layo-dashboard-toolkit' ),
+					__( 'Under General Information, add your logo as the app icon and the Privacy policy.', 'layo-dashboard-toolkit' ),
+					__( 'Under OAuth2, add the Return address under Redirects and save.', 'layo-dashboard-toolkit' ),
+					__( 'Copy the Client ID, click Reset Secret and copy the new secret into Client Secret.', 'layo-dashboard-toolkit' ),
+				),
+			),
+			'twitch'    => array(
+				'create' => 'https://dev.twitch.tv/console/apps/create',
+				'fields' => array( 'app_name', 'return' ),
+				'steps'  => array(
+					__( 'Register your application: enter the App name, paste the Return address under OAuth Redirect URLs, choose Website Integration as the category and Confidential as the client type.', 'layo-dashboard-toolkit' ),
+					__( 'Click Manage on the new app, copy the Client ID, then click New Secret and copy it into Client Secret.', 'layo-dashboard-toolkit' ),
+				),
+			),
+			'wordpress' => array(
+				'create' => 'https://developer.wordpress.com/apps/new/',
+				'fields' => array( 'app_name', 'homepage', 'return' ),
+				'steps'  => array(
+					__( 'Create an application: enter the App name, a short description, the Homepage as Website URL and the Return address under Redirect URLs, and choose Web as the type.', 'layo-dashboard-toolkit' ),
+					__( 'Open the new application and copy its Client ID and Client Secret.', 'layo-dashboard-toolkit' ),
+				),
+			),
+		);
+
+		return isset( $guides[ $id ] ) ? $guides[ $id ] : array(
+			'create' => '',
+			'fields' => array(),
+			'steps'  => array(),
+		);
+	}
+
+	/**
+	 * GitHub App manifest: GitHub fills in its "Create GitHub App" page from
+	 * this, then hands the keys back to this site.
+	 *
+	 * @return array
+	 */
+	public static function github_manifest() {
+		$values = self::setup_values( 'github' );
+		$name   = $values['app_name'][1];
+
+		return array(
+			// GitHub app names are limited to 34 characters and must be unique; GitHub lets the owner edit it.
+			'name'                => function_exists( 'mb_substr' ) ? mb_substr( $name . ' sign-in', 0, 34 ) : substr( $name . ' sign-in', 0, 34 ),
+			'url'                 => $values['homepage'][1],
+			/* translators: %s: site name. */
+			'description'         => sprintf( __( 'Sign in to %s with GitHub.', 'layo-dashboard-toolkit' ), $name ),
+			'redirect_url'        => admin_url( 'admin-post.php?action=layodt_github_app' ),
+			'callback_urls'       => array( self::callback_url( 'github' ) ),
+			'hook_attributes'     => array(
+				'url'    => $values['homepage'][1],
+				'active' => false,
+			),
+			// Public so people other than the owner can sign in with it. It asks for nothing but email addresses.
+			'public'              => true,
+			'default_permissions' => array( 'email_addresses' => 'read' ),
+			'default_events'      => array(),
+		);
 	}
 
 	/**

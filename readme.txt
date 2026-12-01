@@ -4,7 +4,7 @@ Tags: login page, email templates, white label, maintenance mode, two-factor
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -181,6 +181,7 @@ The Video dashboard widget embeds a video from the site an administrator chooses
 Social sign-in connects to the providers an administrator switches on under Settings → Layò Dashboard Toolkit → Login protection → Social sign-in, using app keys the administrator creates with each provider. Nothing is sent to a provider until someone clicks its "Continue with" button on the login screen, or "Connect" on their profile.
 
 * What is sent and when: the browser is sent to the provider's sign-in page with the site's app ID, the return address and a one-time code. After the person signs in there, your server sends the provider the code it received and the app keys to get an access token, then asks the provider for the person's account ID and, where the provider confirms it, their email address. These are used only to find the matching account on this site. The account ID is saved on that person's profile so they are recognised next time; nothing else from the provider is kept.
+* GitHub app creation: only when an administrator clicks "Create the GitHub app for me", their browser sends GitHub the site's name, home page address and return addresses so GitHub can fill in its "Create GitHub App" page. After the administrator creates the app there, GitHub sends them back with a one-time code, and your server sends that code to api.github.com to receive the app's Client ID and Client Secret, which are saved for GitHub sign-in. The app's private key and webhook secret that GitHub also returns are not kept.
 * Google: terms https://policies.google.com/terms, privacy policy https://policies.google.com/privacy.
 * Microsoft: terms https://www.microsoft.com/servicesagreement, privacy policy https://privacy.microsoft.com/privacystatement.
 * GitHub: terms https://docs.github.com/site-policy/github-terms/github-terms-of-service, privacy policy https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement.
@@ -213,6 +214,10 @@ Social sign-in connects to the providers an administrator switches on under Sett
 12. Move roles and settings between sites, with a review of every change before it is applied.
 
 == Changelog ==
+
+= 1.1.0 =
+* Social sign-in: a step-by-step setup guide for each provider, with links to the right page of its developer console and every value to paste (app name, home page, privacy policy, domain, return address and logo), each with a Copy button.
+* Social sign-in: GitHub can now be set up in one click. GitHub creates the app from your site's details and sends the keys back.
 
 = 1.0.0 =
 * First release.

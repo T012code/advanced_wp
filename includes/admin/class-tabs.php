@@ -963,7 +963,7 @@ class Tabs {
 
 		self::section(
 			__( 'Social sign-in', 'layo-dashboard-toolkit' ),
-			__( 'Let people who already have an account sign in with Google, Microsoft, GitHub and others. Nobody can create an account this way. Each provider needs an app you create in its developer console; paste its Client ID and Client Secret here and give it the return address shown. Sign-ins go through the same checks as a password login, including two-factor.', 'layo-dashboard-toolkit' )
+			__( 'Let people who already have an account sign in with Google, Microsoft, GitHub and others. Nobody can create an account this way. Each provider needs an app in its developer console, made in your site\'s name, so the provider\'s sign-in screen shows your site. Open "Set up step by step" under a provider for the exact steps and every value to paste; GitHub can create its app for you in one click. Sign-ins go through the same checks as a password login, including two-factor.', 'layo-dashboard-toolkit' )
 		);
 
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="layodt_social_save">';
@@ -983,12 +983,92 @@ class Tabs {
 			echo '<br><span class="description">' . ( $provider['email'] ? esc_html__( 'Finds people by their verified email address, or a connected account.', 'layo-dashboard-toolkit' ) : esc_html__( 'People connect it on their profile first, because this provider does not confirm email addresses.', 'layo-dashboard-toolkit' ) ) . '</span></th>';
 			echo '<td><label for="' . esc_attr( $pre ) . '-id">' . esc_html__( 'Client ID', 'layo-dashboard-toolkit' ) . '</label><br><input type="text" class="regular-text" id="' . esc_attr( $pre ) . '-id" name="layodt_social[providers][' . esc_attr( $id ) . '][client_id]" value="' . esc_attr( $one['client_id'] ) . '" autocomplete="off">';
 			echo '<br><label for="' . esc_attr( $pre ) . '-secret">' . esc_html__( 'Client Secret', 'layo-dashboard-toolkit' ) . '</label><br><input type="password" class="regular-text" id="' . esc_attr( $pre ) . '-secret" name="layodt_social[providers][' . esc_attr( $id ) . '][secret]" value="" autocomplete="new-password" placeholder="' . esc_attr( '' !== $one['secret'] ? __( 'Saved. Leave empty to keep it.', 'layo-dashboard-toolkit' ) : '' ) . '"></td>';
-			echo '<td><code class="layodt-copy">' . esc_html( Social::callback_url( $id ) ) . '</code><br><a href="' . esc_url( $provider['console'] ) . '" target="_blank" rel="noopener">' . esc_html__( 'Open the developer console', 'layo-dashboard-toolkit' ) . '</a></td></tr>';
+			echo '<td>';
+			self::copy_value( $pre . '-return', Social::callback_url( $id ) );
+			echo '<br><a href="' . esc_url( $provider['console'] ) . '" target="_blank" rel="noopener">' . esc_html__( 'Open the developer console', 'layo-dashboard-toolkit' ) . '</a></td></tr>';
+			echo '<tr class="layodt-social-guide"><td colspan="3">';
+			self::social_guide( $id, $provider['name'], '' !== $one['client_id'] && '' !== $one['secret'], $one['app_url'] );
+			echo '</td></tr>';
 		}
 
 		echo '</tbody></table></div>';
 		submit_button( __( 'Save social sign-in', 'layo-dashboard-toolkit' ) );
 		echo '</form>';
+
+		// GitHub builds its "Create GitHub App" page from this manifest, then sends the keys back here.
+		echo '<form id="layodt-github-app" method="post" action="' . esc_url( add_query_arg( 'state', wp_create_nonce( 'layodt_github_app' ), 'https://github.com/settings/apps/new' ) ) . '">';
+		echo '<input type="hidden" name="manifest" value="' . esc_attr( (string) wp_json_encode( Social::github_manifest() ) ) . '"></form>';
+	}
+
+	/**
+	 * Step-by-step setup for one provider, with each value to paste and a
+	 * Copy button next to it.
+	 *
+	 * @param string $id      Provider id.
+	 * @param string $name    Provider name.
+	 * @param bool   $ready   Whether the keys are saved.
+	 * @param string $app_url GitHub app created from this site, if any.
+	 * @return void
+	 */
+	private static function social_guide( $id, $name, $ready, $app_url ) {
+		$guide  = Social::guide( $id );
+		$values = Social::setup_values( $id );
+
+		/* translators: %s: provider name. */
+		echo '<details class="layodt-social-setup"><summary>' . esc_html( sprintf( $ready ? __( 'How %s is set up', 'layo-dashboard-toolkit' ) : __( 'Set up %s step by step', 'layo-dashboard-toolkit' ), $name ) ) . '</summary>';
+
+		if ( 'github' === $id ) {
+			echo '<div class="layodt-callout"><p><strong>' . esc_html__( 'Quickest: let GitHub create the app', 'layo-dashboard-toolkit' ) . '</strong></p>';
+			echo '<p>' . esc_html__( 'GitHub opens with everything filled in: your site\'s name, address and return address, and permission to read email addresses only. Click "Create GitHub App" there and you come straight back here with the keys saved and GitHub switched on. You can change the app\'s name on that page if GitHub says it is taken.', 'layo-dashboard-toolkit' ) . '</p>';
+			echo '<p><button type="submit" form="layodt-github-app" class="button button-primary">' . esc_html__( 'Create the GitHub app for me', 'layo-dashboard-toolkit' ) . '</button>';
+
+			if ( '' !== $app_url ) {
+				echo ' <a href="' . esc_url( $app_url ) . '" target="_blank" rel="noopener">' . esc_html__( 'Open the app GitHub created', 'layo-dashboard-toolkit' ) . '</a>';
+			}
+
+			echo '</p></div><p>' . esc_html__( 'Or set it up yourself:', 'layo-dashboard-toolkit' ) . '</p>';
+		}
+
+		echo '<ol class="layodt-social-steps">';
+		foreach ( $guide['steps'] as $i => $step ) {
+			echo '<li>' . esc_html( $step );
+			if ( 0 === $i && '' !== $guide['create'] ) {
+				/* translators: %s: provider name. */
+				echo ' <a href="' . esc_url( $guide['create'] ) . '" target="_blank" rel="noopener">' . esc_html( sprintf( __( 'Open %s', 'layo-dashboard-toolkit' ), $name ) ) . '</a>';
+			}
+			echo '</li>';
+		}
+		echo '</ol>';
+
+		echo '<dl class="layodt-social-values">';
+		foreach ( $guide['fields'] as $field ) {
+			list( $label, $value ) = $values[ $field ];
+			echo '<dt>' . esc_html( $label ) . '</dt><dd>';
+
+			if ( 'privacy' === $field && '' === $value ) {
+				echo esc_html__( 'No privacy policy page is published yet, and most providers ask for one.', 'layo-dashboard-toolkit' ) . ' <a href="' . esc_url( admin_url( 'options-privacy.php' ) ) . '">' . esc_html__( 'Choose or create one', 'layo-dashboard-toolkit' ) . '</a>';
+			} elseif ( 'logo' === $field && '' === $value ) {
+				echo esc_html__( 'Optional. Add a site icon or a logo in the brand kit and it will appear here.', 'layo-dashboard-toolkit' );
+			} elseif ( 'logo' === $field ) {
+				echo '<a href="' . esc_url( $value ) . '" target="_blank" rel="noopener" download>' . esc_html__( 'Download your logo', 'layo-dashboard-toolkit' ) . '</a> ' . esc_html__( 'and upload it there.', 'layo-dashboard-toolkit' );
+			} else {
+				self::copy_value( 'layodt-social-' . $id . '-' . $field, $value );
+			}
+
+			echo '</dd>';
+		}
+		echo '</dl></details>';
+	}
+
+	/**
+	 * A value with a Copy button.
+	 *
+	 * @param string $id    Element id.
+	 * @param string $value Value.
+	 * @return void
+	 */
+	private static function copy_value( $id, $value ) {
+		echo '<span class="layodt-copy-row"><code class="layodt-copyable" id="' . esc_attr( $id ) . '">' . esc_html( $value ) . '</code> <button type="button" class="button button-small" data-layodt-copy="' . esc_attr( $id ) . '">' . esc_html__( 'Copy', 'layo-dashboard-toolkit' ) . '</button></span>';
 	}
 
 	/**

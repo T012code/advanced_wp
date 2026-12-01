@@ -329,4 +329,42 @@
 	$( '.layodt-swatch__chip[data-color]' ).each( function () {
 		this.style.backgroundColor = this.getAttribute( 'data-color' );
 	} );
+
+	// Copy buttons next to values to paste elsewhere, such as a provider's return address.
+	function copied( button ) {
+		var label = button.textContent;
+
+		button.textContent = data.copied || label;
+		window.setTimeout( function () {
+			button.textContent = label;
+		}, 2000 );
+	}
+
+	$( document ).on( 'click', '[data-layodt-copy]', function () {
+		var button = this,
+			source = document.getElementById( button.getAttribute( 'data-layodt-copy' ) ),
+			text = source ? source.textContent : '',
+			range;
+
+		if ( ! source ) {
+			return;
+		}
+
+		if ( window.navigator.clipboard && window.isSecureContext ) {
+			window.navigator.clipboard.writeText( text ).then( function () {
+				copied( button );
+			} );
+			return;
+		}
+
+		// Older browsers and sites without HTTPS: select the text and copy it.
+		range = document.createRange();
+		range.selectNodeContents( source );
+		window.getSelection().removeAllRanges();
+		window.getSelection().addRange( range );
+
+		if ( document.execCommand( 'copy' ) ) {
+			copied( button );
+		}
+	} );
 } )( window.jQuery, window.layodtAdmin || {} );
