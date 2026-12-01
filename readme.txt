@@ -197,6 +197,21 @@ Social sign-in connects to the providers an administrator switches on under Sett
 * Simple Icons, CC0 1.0 (public domain), version 16.37.0. The Google, GitHub, Facebook, X, Discord, Twitch and WordPress.com marks on the social sign-in buttons. Source: https://simpleicons.org
 * QR Code Generator for JavaScript by Kazuhiko Arase, version 1.4.4, MIT licence. Used to draw the QR code when a user sets up two-factor authentication. Source: https://github.com/kazuhikoarase/qrcode-generator
 
+== Screenshots ==
+
+1. A split screen login page in your brand colours, with your site name and a welcome message.
+2. Design the login page live in the Customizer: layout, images, colours, fields and buttons.
+3. WordPress emails rebuilt in your brand, here a new comment waiting for approval.
+4. The Studio dashboard template, with menu sections and a greeting on the dashboard home.
+5. The Midnight dashboard template, with a dark sidebar and toolbar.
+6. Brand colours from your theme, your logo or your own choice, and every feature switched on or off in one place.
+7. Choose which dashboard widgets each role sees, and add your own.
+8. A coming soon page with a countdown, or use any page you built in the editor or Elementor.
+9. Two-factor sign-in with an authenticator app, email codes or backup codes.
+10. Social sign-in buttons for people who already have an account.
+11. See who is signed in, on which devices, and sign them out.
+12. Move roles and settings between sites, with a review of every change before it is applied.
+
 == Changelog ==
 
 = 1.0.0 =
