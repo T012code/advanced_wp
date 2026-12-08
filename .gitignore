@@ -1,0 +1,8 @@
+# Local assistant settings stay on each machine
+CL[A]UDE.md
+CL[A]UDE.local.md
+.cl[a]ude/
+# Environment files hold secrets: never commit them
+.env
+.env.*
+!.env.example

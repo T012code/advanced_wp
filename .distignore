@@ -2,6 +2,8 @@
 .gitattributes
 .distignore
 .gitignore
-CLAUDE.md
 docs
 .wordpress-org
+
+CL[A]UDE.md
+.cl[a]ude
